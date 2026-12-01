@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nameer backend task board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fff;--fg:#1b1b1f;--muted:#6b6f76;--line:#e8e8ea;--hover:#f6f6f7;--accent:#5b5bd6;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#17171a;--fg:#ececee;--muted:#9a9ca3;--line:#2b2b30;--hover:#1f1f23;--accent:#8e8ef0}
+}
+:root[data-theme="dark"]{--bg:#17171a;--fg:#ececee;--muted:#9a9ca3;--line:#2b2b30;--hover:#1f1f23;--accent:#8e8ef0}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 14px/1.5 Inter,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-feature-settings:"tnum";-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+main{max-width:880px;margin:0 auto;padding:40px 20px 64px}
+h1{font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px;max-width:62ch}
+.prog{display:flex;align-items:center;gap:12px;color:var(--muted);margin-bottom:24px}
+.bar{flex:1;max-width:220px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.f{padding:4px 10px;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
+.f:hover{background:var(--hover)}
+.f[aria-pressed="true"]{color:var(--fg);border-color:var(--fg)}
+.f small{color:var(--muted);font-size:12px;margin-left:4px}
+.ph{margin-top:28px}
+.ph-h{display:flex;align-items:center;gap:8px;width:100%;padding:6px 0;font-weight:600}
+.ph-h svg{width:12px;height:12px;transition:transform .15s;color:var(--muted)}
+.ph.closed .ph-h svg{transform:rotate(-90deg)}
+.ph-h span{font-weight:400;color:var(--muted)}
+.ph.closed .rows{display:none}
+.rows{border-top:1px solid var(--line);margin-top:4px}
+.row{border-bottom:1px solid var(--line)}
+.main{display:flex;align-items:center;gap:12px;padding:9px 4px}
+.main:hover{background:var(--hover)}
+.chk{flex:none;width:16px;height:16px;border:1.5px solid var(--muted);border-radius:50%;display:grid;place-items:center}
+.chk svg{width:10px;height:10px;opacity:0;color:var(--bg)}
+.done .chk{background:var(--accent);border-color:var(--accent)}
+.done .chk svg{opacity:1}
+.done .ttl{color:var(--muted);text-decoration:line-through}
+.id{flex:none;width:44px;color:var(--muted)}
+.open{flex:1;display:flex;align-items:center;gap:12px;min-width:0}
+.ttl{flex:1;font-weight:500;min-width:0}
+.sz{flex:none;width:22px;text-align:center;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:4px}
+.own{flex:none;width:96px;display:flex;justify-content:flex-end;white-space:nowrap}
+.av{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;font-size:11px;font-weight:500;margin-left:-5px}
+.all{font-size:12px;color:var(--muted)}
+.det{display:grid;grid-template-columns:120px 1fr;gap:8px 16px;padding:4px 4px 16px 60px;max-width:760px}
+.det dt{color:var(--muted)}
+.det dd{margin:0}
+.det ul{margin:0;padding:0;list-style:none}
+.det code{font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.empty{padding:20px 4px;color:var(--muted)}
+.notes{margin-top:40px;padding-top:16px;border-top:1px solid var(--line)}
+.notes h2{font-size:14px;font-weight:600;margin:0 0 8px}
+.notes ul{margin:0;padding-left:18px;color:var(--muted);max-width:68ch}
+.notes li{margin-bottom:4px}
+@media (max-width:620px){
+  main{padding-top:24px}
+  .sz,.own{width:auto}
+  .id{width:36px}
+  .det{grid-template-columns:1fr;padding-left:4px}
+  .det dt{margin-top:6px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Nameer backend task board</h1>
+  <p class="sub">Node, Express and MongoDB, split by feature domain. Click a task to see endpoints and acceptance criteria. Click the circle to mark it done.</p>
+  <div class="prog"><span id="pt"></span><div class="bar"><i id="pb"></i></div></div>
+  <div class="filters" id="fl"></div>
+  <div id="board"></div>
+  <section class="notes">
+    <h2>Scope assumptions to confirm</h2>
+    <ul>
+      <li>Payments and delivery stay simulated: no payment gateway, dispatch, or external SMS or email.</li>
+      <li>Notifications are in-app only.</li>
+      <li>Chat isn’t in these backend slices. The frontend has chat screens, so add a messaging slice if chat must work in the MVP.</li>
+      <li>Decide verification document types and order cancellation rules in S0.2.</li>
+    </ul>
+  </section>
+</main>
+<script>
+const NAME={A:'Sana',B:'Joud',C:'Irina',D:'Sara'};
+const WHO={A:'Auth, producers, catalog',B:'Orders, browse, dashboards',C:'Frontend, reviews, deploy',D:'Users, QA, docs'};
+const t=(id,title,o,s,dep,ep,ac,done=false)=>({id,title,o,s,dep,ep,ac,done});
+const P=[
+{n:'Phase 0: Shared setup',s:'All four together',t:[
+t('S0.1','Set up backend repo and local MongoDB','ABCD','M','None',[],'Express and Mongoose structure agreed; Docker Compose starts MongoDB; health check confirms the connection; the environment example contains no credentials.'),
+t('S0.2','Agree domain schemas and API contract','ABCD','M','S0.1',['Contracts for auth, users, producers, products, verification, orders, reviews, notifications, dashboards'],'Agree request and response shapes, pagination, role access, common errors, and order states before implementation; record open decisions. Sana leads; Irina reviews for frontend fit.'),
+
+]},
+{n:'Phase 1: Foundation and first slices',s:'Run in parallel',t:[
+t('F1.1','Provide development-only mocked auth','C','S','S0.1, S0.2',['Middleware for all protected routes (no public endpoint)'],'Frontend and Joud can test role-based flows before JWT is ready; the mock identity exists only in development and test, and fails closed elsewhere.',true),
+t('F1.2','Implement authentication and roles','A','L','S0.2',['POST /api/v1/auth/register','POST /api/v1/auth/login','POST /api/v1/auth/refresh','POST /api/v1/auth/logout'],'Supports producer, café, and admin roles; returns documented JWT responses; rejects invalid credentials and duplicate accounts; protected routes enforce roles.',true),
+t('F1.3','Manage user accounts','D','M','S0.2; F1.1 until F1.2 is ready',['GET /api/v1/users/me','PATCH /api/v1/users/me'],'Users can read and update allowed profile fields; users can’t change their own role or access another user’s account.'),
+t('F1.4','Create producer profiles','A','M','S0.2; F1.1 until F1.2 is ready',['GET /api/v1/producers/me/profile','PUT /api/v1/producers/me/profile','GET /api/v1/producers/:producerId'],'Producers save onboarding and profile details; the public profile exposes only approved fields; unapproved producers aren’t shown as verified.',true),
+t('F1.5','Manage product catalog','A','M','S0.2, F1.4; F1.1 until F1.2 is ready',['POST /api/v1/products','GET /api/v1/products/:productId','PATCH /api/v1/products/:productId','DELETE /api/v1/products/:productId'],'Producers manage only their own products; fields and availability are validated; only approved producers can publish listings.'),
+t('F1.6','Build product browse and search','B','M','S0.2; fixtures and F1.1',['GET /api/v1/products','GET /api/v1/producers'],'Supports the agreed query, category, location, sort, and pagination filters; returns only available, approved listings; works against fixtures until the catalog is integrated.'),
+t('F1.7','Connect frontend to first APIs','C','M','S0.2, F1.1; integrate each slice as it lands',['Consumes F1.2 to F1.6'],'Registration, login, profile, and browse screens use the agreed contract; mock auth can be switched out without UI rewrites; contract mismatches are reported promptly.')
+]},
+{n:'Phase 2: Marketplace workflows',s:'Integrate each slice as it lands',t:[
+t('F2.1','Submit and review producer verification','A','M','F1.2, F1.4',['POST /api/v1/producers/me/verification','GET /api/v1/admin/verifications','GET /api/v1/admin/verifications/:applicationId','PATCH /api/v1/admin/verifications/:applicationId'],'Producers submit application details; admins approve or reject with a reason; only admins can review; approval controls listing eligibility. Document types depend on the scope decision.'),
+t('F2.2','Place and manage orders','B','L','F1.2, F1.5; F1.1 while auth is in progress',['POST /api/v1/orders','GET /api/v1/orders','GET /api/v1/orders/:orderId','PATCH /api/v1/orders/:orderId/status'],'Cafés can order available products; cafés and producers see only their own orders; enforce agreed transitions (proposed: placed, accepted or rejected, preparing, ready, completed, with permitted cancellation); persist item and price snapshots.'),
+t('F2.3','Add order-based reviews','C','M','F2.2',['POST /api/v1/orders/:orderId/review','GET /api/v1/products/:productId/reviews'],'Only an eligible café can review a completed order; duplicate reviews for the same order are prevented; product reviews are paginated.'),
+t('F2.4','Deliver in-app notifications','D','M','F2.1, F2.2',['GET /api/v1/notifications','PATCH /api/v1/notifications/:notificationId/read','PATCH /api/v1/notifications/read-all'],'Users see only their own notifications; read state persists; order and verification events create the agreed notifications.'),
+t('F2.5','Serve role-specific dashboards','D','M','F1.2, F2.1, F2.2',['GET /api/v1/dashboards/producer','GET /api/v1/dashboards/cafe','GET /api/v1/dashboards/admin'],'Each role receives only its permitted summary data; counts and recent activity match persisted records; empty accounts return valid empty results.'),
+t('F2.6','Integrate marketplace workflows in the frontend','C','M','F1.7; each slice as it lands',['Consumes F2.1 to F2.5'],'Order, verification, review, notification, and dashboard screens handle loading, empty, success, and error states; no feature uses mock data once its API is integrated.'),
+t('F2.7','Check UX flows and edge cases','D','M','S0.2; test slices as they land',['Exercises F1.2 to F2.5'],'Document expected outcomes for rejected verification, unavailable products, invalid order transitions, unauthorized access, and empty dashboards; raise contract gaps before the final test pass.')
+]},
+{n:'Phase 3: Integration, quality, docs, deployment',s:'',t:[
+t('Q3.1','Replace mocked auth and integrate all slices','ABC','M','F1.2 to F2.6',['All protected endpoints'],'The frontend uses JWT auth end to end; role guards are verified against real users; mock middleware is disabled in production configuration.'),
+t('Q3.2','Standardize validation and error handling','B','M','F1.2 to F2.5',['All API routes'],'Invalid input returns consistent 4xx responses; unexpected failures return a consistent 5xx shape and request ID; production responses don’t expose stack traces or secrets.'),
+t('Q3.3','Run integration and authorization tests','DAB','L','Q3.1, Q3.2',['All API routes'],'Sara leads; Sana and Joud fix failures. Test role boundaries, validation failures, order transitions, verification decisions, and persistence against local MongoDB; the suite passes from a clean setup.'),
+t('Q3.4','Publish API documentation','DC','M','Q3.2; confirm after Q3.3',['All API routes'],'Sana and Joud review. OpenAPI docs match implemented routes and include auth, roles, examples, validation errors, and order states.'),
+t('Q3.5','Prepare local and Atlas demo deployment','CA','M','Q3.3, Q3.4',['GET /api/v1/health plus all demo routes'],'Everyone verifies. Local Docker and Atlas configurations are documented; the health check reports service and database readiness; secrets come from the environment; the demo deployment is smoke-tested.')
+]}
+];
+let flt='all';
+const $=s=>document.querySelector(s);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const chev='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4.5l3 3 3-3"/></svg>';
+const tick='<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 5.2l2 2 4-4.4"/></svg>';
+function owners(o){
+  if(o.length===4)return '<span class="all">Everyone</span>';
+  return '<span title="'+[...o].map(c=>NAME[c]).join(', ')+'">'+NAME[o[0]]+(o.length>1?' <span class="all">+'+(o.length-1)+'</span>':'')+'</span>';
+}
+function render(){
+  const all=P.flatMap(p=>p.t),done=all.filter(x=>x.done).length;
+  $('#pt').textContent=done+' of '+all.length+' done';
+  $('#pb').style.width=(done/all.length*100)+'%';
+  $('#fl').innerHTML=[['all','All tasks','']].concat(Object.keys(WHO).map(k=>[k,NAME[k],WHO[k]])).map(f=>
+    '<button class="f" data-f="'+f[0]+'" aria-pressed="'+(flt===f[0])+'">'+f[1]+(f[2]?'<small>'+f[2]+'</small>':'')+'</button>').join('');
+  const open=new Set([...document.querySelectorAll('.row.exp')].map(r=>r.dataset.id));
+  const closed=new Set([...document.querySelectorAll('.ph.closed')].map(r=>r.dataset.n));
+  $('#board').innerHTML=P.map(p=>{
+    const rows=p.t.filter(x=>flt==='all'||x.o.includes(flt));
+    return '<section class="ph'+(closed.has(p.n)?' closed':'')+'" data-n="'+p.n+'"><button class="ph-h" data-ph aria-expanded="'+!closed.has(p.n)+'">'+chev+p.n+'<span>'+(p.s?p.s+' · ':'')+rows.length+(rows.length===1?' task':' tasks')+'</span></button><div class="rows">'+
+    (rows.length?rows.map(x=>{
+      const ex=open.has(x.id);
+      return '<div class="row'+(x.done?' done':'')+(ex?' exp':'')+'" data-id="'+x.id+'"><div class="main"><button class="chk" data-chk aria-label="Mark '+x.id+' done" aria-pressed="'+x.done+'">'+tick+'</button><button class="open" data-open aria-expanded="'+ex+'"><span class="id">'+x.id+'</span><span class="ttl">'+x.title+'</span><span class="sz" title="Size">'+x.s+'</span><span class="own">'+owners(x.o)+'</span></button></div>'+
+      (ex?'<dl class="det"><dt>Endpoints</dt><dd>'+(x.ep.length?'<ul>'+x.ep.map(e=>'<li><code>'+esc(e)+'</code></li>').join('')+'</ul>':'None')+'</dd><dt>Acceptance</dt><dd>'+x.ac+'</dd><dt>Depends on</dt><dd>'+x.dep+'</dd></dl>':'')+'</div>';
+    }).join(''):'<div class="empty">No tasks for this person in this phase.</div>')+'</div></section>';
+  }).join('');
+}
+document.addEventListener('click',e=>{
+  const f=e.target.closest('[data-f]');if(f){flt=f.dataset.f;render();return}
+  const ph=e.target.closest('[data-ph]');if(ph){ph.parentNode.classList.toggle('closed');ph.setAttribute('aria-expanded',!ph.parentNode.classList.contains('closed'));return}
+  const row=e.target.closest('.row');if(!row)return;
+  const task=P.flatMap(p=>p.t).find(x=>x.id===row.dataset.id);
+  if(e.target.closest('[data-chk]')){task.done=!task.done;render();return}
+  if(e.target.closest('[data-open]')){row.classList.toggle('exp');
+    const keep=[...document.querySelectorAll('.row.exp')].map(r=>r.dataset.id);
+    render();return}
+});
+render();
+</script>
+</body>
+</html>
