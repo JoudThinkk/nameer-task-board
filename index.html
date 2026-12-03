@@ -28,6 +28,11 @@ h1{font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:0
 .prog{display:flex;align-items:center;gap:12px;color:var(--muted);margin-bottom:24px}
 .bar{flex:1;max-width:220px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+#live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
+#live i{display:block;width:6px;height:6px;border-radius:50%;background:var(--muted);flex:none}
+#live[data-s="live"] i{background:#2f9e44}
+#live[data-s="sync"] i{background:#f08c00}
+#live[data-s="off"] i{background:#e03131}
 .filters{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
 .f{padding:4px 10px;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
 .f:hover{background:var(--hover)}
@@ -78,8 +83,8 @@ h1{font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:0
 <body>
 <main>
   <h1>Nameer backend task board</h1>
-  <p class="sub">Node, Express and MongoDB, split by feature domain. Click a task to see endpoints and acceptance criteria. Click the circle to mark it done.</p>
-  <div class="prog"><span id="pt"></span><div class="bar"><i id="pb"></i></div></div>
+  <p class="sub">Node, Express and MongoDB, split by feature domain. Click a task to see endpoints and acceptance criteria. Click the circle to mark it done — checkmarks are shared live with everyone who opens this link.</p>
+  <div class="prog"><span id="pt"></span><div class="bar"><i id="pb"></i></div><span id="live" data-s="sync"><i></i><span id="ltxt">Connecting…</span></span></div>
   <div class="filters" id="fl"></div>
   <div id="board"></div>
   <section class="notes">
@@ -160,12 +165,117 @@ document.addEventListener('click',e=>{
   const ph=e.target.closest('[data-ph]');if(ph){ph.parentNode.classList.toggle('closed');ph.setAttribute('aria-expanded',!ph.parentNode.classList.contains('closed'));return}
   const row=e.target.closest('.row');if(!row)return;
   const task=P.flatMap(p=>p.t).find(x=>x.id===row.dataset.id);
-  if(e.target.closest('[data-chk]')){task.done=!task.done;render();return}
+  if(e.target.closest('[data-chk]')){setDone(task,!task.done);return}
   if(e.target.closest('[data-open]')){row.classList.toggle('exp');
     const keep=[...document.querySelectorAll('.row.exp')].map(r=>r.dataset.id);
     render();return}
 });
 render();
+
+/* ---------- shared live state (abacus.jasoncameron.dev) ---------- */
+const API='https://abacus.jasoncameron.dev';
+const NS='nameer-task-board', KEY='state';
+const ADMIN='a65431c8-6f27-4b38-a395-8a811e0ae102';
+const LSK='nameer-board-mask-v1';
+const ALL=P.flatMap(p=>p.t);
+const BIT=new Map(ALL.map((t,i)=>[t.id,1<<i]));
+const pending=new Map();
+let liveOnline=false, lastSeen=0, es=null;
+
+const liveEl=document.getElementById('live'), liveTxt=document.getElementById('ltxt');
+const setLive=(s,txt)=>{liveEl.dataset.s=s;liveTxt.textContent=txt};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const maskOf=fn=>ALL.reduce((m,t)=>fn(t)?(m|BIT.get(t.id)):m,0);
+
+function applyMask(m){
+  const now=Date.now();
+  ALL.forEach(t=>{
+    const p=pending.get(t.id);
+    t.done=(p&&now-p.ts<8000)?p.want:(m&BIT.get(t.id))!==0;
+  });
+  render();
+  try{localStorage.setItem(LSK,String(m))}catch(e){}
+}
+async function pull(){
+  const r=await fetch(API+'/get/'+NS+'/'+KEY,{cache:'no-store'});
+  if(!r.ok) throw new Error('get '+r.status);
+  const j=await r.json();
+  if(typeof j.value!=='number') throw new Error('bad payload');
+  return j.value;
+}
+async function push(m){
+  const r=await fetch(API+'/set/'+NS+'/'+KEY+'?value='+m,{method:'POST',headers:{Authorization:'Bearer '+ADMIN}});
+  if(!r.ok) throw new Error('set '+r.status);
+  return r.json();
+}
+function markOffline(){
+  liveOnline=false;
+  setLive('off','Offline — changes stay on this device');
+}
+async function refresh(){
+  try{
+    const m=await pull();
+    applyMask(m); lastSeen=Date.now();
+    liveOnline=true; setLive('live','Live — synced');
+  }catch(e){ markOffline(); }
+}
+async function setDone(task,want){
+  pending.set(task.id,{want,ts:Date.now()});
+  task.done=want; render();
+  setLive('sync','Saving…');
+  const bit=BIT.get(task.id);
+  for(let i=0;i<4;i++){
+    let m;
+    try{ m=await pull(); }catch(e){ return markOffline(); }
+    const next=want?(m|bit):(m&~bit);
+    try{ await push(next); }
+    catch(e){
+      if(i<3){ await sleep(900); pending.set(task.id,{want,ts:Date.now()}); continue; }
+      return markOffline();
+    }
+    let v=next;
+    try{ v=await pull(); }catch(e){}
+    if(((v&bit)!==0)===want){
+      pending.delete(task.id);
+      applyMask(v); lastSeen=Date.now();
+      liveOnline=true; setLive('live','Live — synced');
+      return;
+    }
+    pending.set(task.id,{want,ts:Date.now()});
+    await sleep(300);
+  }
+  pending.delete(task.id);
+  setLive('off','Could not save — tap again');
+}
+function connectStream(){
+  try{
+    es=new EventSource(API+'/stream/'+NS+'/'+KEY);
+    es.onopen=()=>{liveOnline=true;setLive('live','Live — synced')};
+    es.onmessage=ev=>{
+      try{
+        const j=JSON.parse(ev.data);
+        if(typeof j.value==='number'){
+          applyMask(j.value); lastSeen=Date.now();
+          liveOnline=true; setLive('live','Live — synced');
+        }
+      }catch(e){}
+    };
+    es.onerror=()=>{ if(liveOnline) setLive('sync','Reconnecting…') };
+  }catch(e){}
+}
+(function boot(){
+  let local=null;
+  try{ local=localStorage.getItem(LSK) }catch(e){}
+  applyMask(local!==null&&/^\d+$/.test(local)?Number(local):maskOf(t=>t.done));
+  refresh();
+  connectStream();
+  setInterval(()=>{
+    if(document.visibilityState==='visible' && Date.now()-lastSeen>25000) refresh();
+  },25000);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') refresh(); });
+  window.addEventListener('online',refresh);
+})();
+
 </script>
 </body>
 </html>
